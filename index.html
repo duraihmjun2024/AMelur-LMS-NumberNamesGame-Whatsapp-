@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>Number Names Game — WhatsApp OTP + Drag & Drop</title>
+<title>Number Names Game — Gmail OTP + Drag & Drop</title>
 <style>
 :root { --column-width: calc((100vw / 3.3) * 0.95); }
 body { font-family: Arial, sans-serif; margin:0; padding:0; background:#ffffff; color:#000000; }
@@ -30,7 +30,7 @@ body { font-family: Arial, sans-serif; margin:0; padding:0; background:#ffffff; 
 .auth-card button {
   width: 100%; padding: 11px; border: none; border-radius: 8px;
   font-size: 16px; font-weight: bold; color: #fff; cursor: pointer;
-  background: #25D366; margin-top: 4px;
+  background: #198754; margin-top: 4px;
 }
 .auth-card button.verify-btn { background: #007bff; }
 .auth-card button:disabled { opacity: 0.6; cursor: not-allowed; }
@@ -137,17 +137,17 @@ tbody td{ height:3vw; font-size:2.8vw; font-weight:bold; }
 </head>
 <body>
 
-<!-- ✅ WhatsApp OTP Login Overlay -->
+<!-- ✅ Gmail OTP Login Overlay -->
 <div id="authOverlay">
   <div class="auth-card">
     <h2>Number Names Game</h2>
-    <p>Login with your Name &amp; WhatsApp number</p>
+    <p>Login with your Name &amp; Gmail (OTP valid 30 mins)</p>
     <input type="text" id="authName" placeholder="Enter your Name" autocomplete="name"/>
-    <input type="tel" id="authPhone" placeholder="WhatsApp Number (e.g. 919876543210)" autocomplete="tel"/>
-    <button id="sendOtpBtn" onclick="sendOtp()">Send OTP via WhatsApp</button>
+    <input type="email" id="authEmail" placeholder="Gmail address (e.g. student@gmail.com)" autocomplete="email"/>
+    <button id="sendOtpBtn" onclick="sendOtp()">Send OTP via Gmail</button>
 
     <div id="otpSection" style="display:none; margin-top:12px;">
-      <input type="text" id="authOtp" placeholder="Enter 4-digit OTP" maxlength="4" inputmode="numeric"/>
+      <input type="text" id="authOtp" placeholder="Enter 6-digit OTP" maxlength="6" inputmode="numeric"/>
       <button id="verifyOtpBtn" class="verify-btn" onclick="verifyOtp()">Verify &amp; Start Game</button>
     </div>
     <div id="authMsg"></div>
@@ -225,8 +225,8 @@ tbody td{ height:3vw; font-size:2.8vw; font-weight:bold; }
 /* =========================
    GAS Backend Config
 ========================= */
-const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwySUGi5J11o6phvsFL597C-79IaxrtBCYN-TXD0XJMGWD6Z5FrLdrl2-xWdGMQYyvCkA/exec';
-let currentUser = { name: '', whatsapp: '' };
+const GAS_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbx-Pq5DyNlnJhYoRqPKZIwvfY_dR4cfdYB5gT9kb8whYnMg2K3wOB5OkIBsfok8ImkzoA/exec';
+let currentUser = { name: '', email: '' };
 
 function setAuthMsg(text, isOk = false) {
   const el = document.getElementById('authMsg');
@@ -245,9 +245,9 @@ async function callGas(payload) {
 
 async function sendOtp() {
   const name = document.getElementById('authName').value.trim();
-  const whatsapp = document.getElementById('authPhone').value.replace(/\D/g, '');
-  if (!name || whatsapp.length < 10) {
-    setAuthMsg('Please enter your Name and a valid WhatsApp number.');
+  const email = document.getElementById('authEmail').value.trim().toLowerCase();
+  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    setAuthMsg('Please enter your Name and a valid Gmail address.');
     return;
   }
   const btn = document.getElementById('sendOtpBtn');
@@ -255,11 +255,10 @@ async function sendOtp() {
   setAuthMsg('Sending OTP...', true);
 
   try {
-    const data = await callGas({ action: 'send_otp', name, whatsapp });
+    const data = await callGas({ action: 'send_otp', name, email });
     if (data.ok) {
       document.getElementById('otpSection').style.display = 'block';
-      const extra = data.demoOtp ? ` (Test OTP: ${data.demoOtp})` : '';
-      setAuthMsg(data.message + extra, true);
+      setAuthMsg(data.message || 'OTP sent to your Gmail inbox.', true);
     } else {
       setAuthMsg(data.message || 'Failed to send OTP.');
     }
@@ -271,10 +270,10 @@ async function sendOtp() {
 }
 
 async function verifyOtp() {
-  const whatsapp = document.getElementById('authPhone').value.replace(/\D/g, '');
+  const email = document.getElementById('authEmail').value.trim().toLowerCase();
   const otp = document.getElementById('authOtp').value.trim();
-  if (otp.length !== 4) {
-    setAuthMsg('Please enter the 4-digit OTP.');
+  if (!/^\d{6}$/.test(otp)) {
+    setAuthMsg('Please enter the 6-digit OTP.');
     return;
   }
   const btn = document.getElementById('verifyOtpBtn');
@@ -282,10 +281,10 @@ async function verifyOtp() {
   setAuthMsg('Verifying...', true);
 
   try {
-    const data = await callGas({ action: 'verify_otp', whatsapp, otp });
+    const data = await callGas({ action: 'verify_otp', email, otp });
     if (data.ok) {
-      currentUser = { name: data.name, whatsapp: data.whatsapp };
-      document.getElementById('userBadge').textContent = `${currentUser.name} (${currentUser.whatsapp})`;
+      currentUser = { name: data.name, email: data.email };
+      document.getElementById('userBadge').textContent = `${currentUser.name} (${currentUser.email})`;
       document.getElementById('authOverlay').style.display = 'none';
       enableFullScreen();
     } else {
@@ -711,13 +710,13 @@ async function submitResult() {
   const percent = total > 0 ? ((correct / total) * 100).toFixed(2) : "0.00";
   document.getElementById('score').textContent = `Score: ${correct} of ${total} (${percent}%)`;
 
-  if (currentUser.whatsapp) {
+  if (currentUser.email) {
     const number = Array.from(document.querySelectorAll('.digit')).map(d => d.value || '0').join('').replace(/^0+/, '') || '0';
     try {
       await callGas({
         action: 'save_score',
         name: currentUser.name,
-        whatsapp: currentUser.whatsapp,
+        email: currentUser.email,
         number,
         correct,
         total,
